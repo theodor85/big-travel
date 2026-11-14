@@ -1,0 +1,22 @@
+id: meadow
+name: Meadow
+
+legend:
+  # solid
+  . empty
+  P spawn entry=default
+  D exit
+  F food
+  U upgrade
+
+map:
+  ####################
+  #..................#
+  #..................#
+  #........P.......D.#
+  #..................#
+  ####################
+
+binds:
+  D -> cave entry=from_meadow
+  edge.right -> forest entry=west

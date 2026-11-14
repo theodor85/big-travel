@@ -1,0 +1,18 @@
+"""Per-run memory of visited location state. Stub."""
+
+from __future__ import annotations
+
+from typing import Any
+
+
+class Session:
+    """Stores snapshots keyed by location id for the current run."""
+
+    def __init__(self) -> None:
+        self._snapshots: dict[str, Any] = {}
+
+    def save_snapshot(self, location_id: str, snapshot: Any) -> None:
+        self._snapshots[location_id] = snapshot
+
+    def load_snapshot(self, location_id: str) -> Any | None:
+        return self._snapshots.get(location_id)

@@ -1,0 +1,149 @@
+"""Runtime state of the single active location."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import Any
+
+from big_travel import settings
+from big_travel.entities.item import Item
+from big_travel.loading.location_parser import LocationData
+
+
+@dataclass(frozen=True)
+class TilePos:
+    x: int
+    y: int
+
+
+@dataclass(frozen=True)
+class ExitMarker:
+    """One exit tile on the map, already resolved through binds."""
+
+    x: int
+    y: int
+    symbol: str
+    target_location_id: str
+    entry: str
+
+
+class LocationRuntime:
+    """Tiles and markers for the currently loaded location."""
+
+    def __init__(self, data: LocationData) -> None:
+        self.data = data
+        self.width = data.width
+        self.height = data.height
+        self.solid: list[list[bool]] = [
+            [False] * self.width for _ in range(self.height)
+        ]
+        self.entries: dict[str, TilePos] = {}
+        self.items: list[Item] = []
+        self.exits: list[ExitMarker] = []
+        self.edge_binds: dict[str, dict[str, Any]] = {
+            key: value
+            for key, value in data.binds.items()
+            if key.startswith("edge.") and isinstance(value, dict)
+        }
+        self._build_from_data()
+
+    @property
+    def pixel_width(self) -> int:
+        return self.width * settings.TILE_SIZE
+
+    @property
+    def pixel_height(self) -> int:
+        return self.height * settings.TILE_SIZE
+
+    def is_solid(self, tx: int, ty: int) -> bool:
+        # Outside the map is solid, except on edges that have a transition bind
+        # so the player can walk off into the next location.
+        if ty < 0:
+            return "edge.top" not in self.edge_binds
+        if ty >= self.height:
+            return "edge.bottom" not in self.edge_binds
+        if tx < 0:
+            return "edge.left" not in self.edge_binds
+        if tx >= self.width:
+            return "edge.right" not in self.edge_binds
+        return self.solid[ty][tx]
+
+    def entry_pixel(self, entry_name: str) -> tuple[float, float]:
+        """Top-left pixel position for a named entry spawn."""
+        pos = self.entries.get(entry_name)
+        if pos is None:
+            # Fallback: first known entry, then top-left empty-ish tile.
+            if self.entries:
+                pos = next(iter(self.entries.values()))
+            else:
+                pos = TilePos(1, 1)
+        return float(pos.x * settings.TILE_SIZE), float(pos.y * settings.TILE_SIZE)
+
+    def snapshot(self) -> dict[str, Any]:
+        collected = [item.key for item in self.items if item.collected]
+        return {"collected_items": collected}
+
+    def apply_snapshot(self, snapshot: dict[str, Any] | None) -> None:
+        if not snapshot:
+            return
+        collected = set(snapshot.get("collected_items") or [])
+        for item in self.items:
+            if item.key in collected:
+                item.collected = True
+
+    def _build_from_data(self) -> None:
+        for y, row in enumerate(self.data.rows):
+            for x, ch in enumerate(row):
+                info = self.data.legend.get(ch)
+                if info is None:
+                    continue
+                kind = info.get("kind", "empty")
+                if kind == "solid":
+                    self.solid[y][x] = True
+                elif kind == "spawn":
+                    entry = str(info.get("entry", "default"))
+                    self.entries[entry] = TilePos(x, y)
+                elif kind == "medkit":
+                    heal = int(info.get("heal", 1))
+                    self.items.append(
+                        Item("medkit", x, y, heal_amount=heal)
+                    )
+                elif kind == "food":
+                    satiety = int(info.get("satiety", 1))
+                    self.items.append(
+                        Item("food", x, y, satiety_amount=satiety)
+                    )
+                elif kind == "upgrade":
+                    self.items.append(
+                        Item("upgrade", x, y, is_upgrade=True)
+                    )
+                elif kind == "item":
+                    item_id = str(info.get("id", "item"))
+                    heal = int(info.get("heal", 0))
+                    satiety = int(info.get("satiety", 0))
+                    self.items.append(
+                        Item(
+                            item_id,
+                            x,
+                            y,
+                            heal_amount=heal,
+                            satiety_amount=satiety,
+                        )
+                    )
+                elif kind == "exit":
+                    bind = self.data.binds.get(ch)
+                    if not isinstance(bind, dict):
+                        continue
+                    target = str(bind.get("location", ""))
+                    if not target:
+                        continue
+                    entry = str(bind.get("entry", "default"))
+                    self.exits.append(
+                        ExitMarker(
+                            x=x,
+                            y=y,
+                            symbol=ch,
+                            target_location_id=target,
+                            entry=entry,
+                        )
+                    )
