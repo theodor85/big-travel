@@ -13,8 +13,10 @@ from big_travel.input.controls import Controls
 from big_travel.loading.location_parser import location_path, parse_location
 from big_travel.render.camera import Camera
 from big_travel.render.death_screen import render_death_screen
-from big_travel.render.display import present
+from big_travel.render.display import present, window_to_internal
 from big_travel.render.hud import render_hud
+from big_travel.render.load_menu import LoadMenu, LoadMenuActionKind
+from big_travel.render.save_toast import SaveToast
 from big_travel.render.upgrade_screen import render_upgrade_screen
 from big_travel.render.world_renderer import render_world
 from big_travel.systems.interaction import apply_item_pickups
@@ -27,6 +29,7 @@ from big_travel.systems.upgrade import (
     apply_upgrade_choice,
 )
 from big_travel.world.location_runtime import LocationRuntime
+from big_travel.world.saves import read_save, write_save
 from big_travel.world.session import Session
 from big_travel.world.transitions import TransitionRequest, check_transition
 
@@ -86,6 +89,40 @@ def _apply_transition(
     return location, location.data.id, request.entry
 
 
+def _save_game(
+    project_root: Path,
+    session: Session,
+    location: LocationRuntime,
+    location_id: str,
+    entry_name: str,
+    player: Player,
+) -> None:
+    session.save_snapshot(location.data.id, location.snapshot())
+    write_save(
+        project_root,
+        location_id=location_id,
+        location_name=location.data.name or location_id,
+        entry_name=entry_name,
+        player=player.to_dict(),
+        session=session.export_snapshots(),
+    )
+
+
+def _load_game(
+    assets_root: Path,
+    session: Session,
+    player: Player,
+    save_path: Path,
+) -> tuple[LocationRuntime, str, str]:
+    game = read_save(save_path)
+    session.replace_snapshots(game.session)
+    location = _load_location(assets_root, game.location_id)
+    # Prefer the snapshot that was written for this room at save time.
+    location.apply_snapshot(session.load_snapshot(location.data.id))
+    player.apply_dict(game.player)
+    return location, game.location_id, game.entry_name
+
+
 def main() -> int:
     pygame.init()
     try:
@@ -94,7 +131,8 @@ def main() -> int:
         clock = pygame.time.Clock()
         internal = pygame.Surface((settings.INTERNAL_WIDTH, settings.INTERNAL_HEIGHT))
 
-        assets_root = _project_root() / "assets"
+        project_root = _project_root()
+        assets_root = project_root / "assets"
         session = Session()
         location_id = settings.START_LOCATION_ID
         entry_name = "west"
@@ -106,6 +144,8 @@ def main() -> int:
 
         camera = Camera(settings.INTERNAL_WIDTH, settings.INTERNAL_HEIGHT)
         controls = Controls()
+        load_menu = LoadMenu(project_root)
+        save_toast = SaveToast()
         dead = False
         choosing_upgrade = False
 
@@ -114,12 +154,50 @@ def main() -> int:
             dt = clock.tick(settings.FPS) / 1000.0
             continue_after_death = False
             upgrade_choice: str | None = None
+            pending_load: Path | None = None
+
             for event in pygame.event.get():
                 if event.type == pygame.QUIT:
                     running = False
-                elif event.type == pygame.KEYDOWN and event.key == pygame.K_ESCAPE:
+                    continue
+
+                if load_menu.open:
+                    internal_pos = None
+                    if event.type in (pygame.MOUSEBUTTONDOWN, pygame.MOUSEMOTION):
+                        internal_pos = window_to_internal(
+                            event.pos, window.get_size()
+                        )
+                    elif event.type == pygame.MOUSEWHEEL:
+                        internal_pos = window_to_internal(
+                            pygame.mouse.get_pos(), window.get_size()
+                        )
+                    action = load_menu.handle_event(event, internal_pos)
+                    if action.kind == LoadMenuActionKind.LOAD and action.path is not None:
+                        pending_load = action.path
+                    continue
+
+                if event.type == pygame.KEYDOWN and event.key == pygame.K_ESCAPE:
                     running = False
-                elif (
+                    continue
+
+                playing = not dead and not choosing_upgrade
+                if playing and event.type == pygame.KEYDOWN:
+                    if event.key == pygame.K_F2:
+                        _save_game(
+                            project_root,
+                            session,
+                            location,
+                            location_id,
+                            entry_name,
+                            player,
+                        )
+                        save_toast.show()
+                        continue
+                    if event.key == pygame.K_F3:
+                        load_menu.open_menu()
+                        continue
+
+                if (
                     dead
                     and event.type == pygame.KEYDOWN
                     and event.key in (pygame.K_RETURN, pygame.K_KP_ENTER)
@@ -133,7 +211,17 @@ def main() -> int:
                     elif event.key in (pygame.K_3, pygame.K_KP3):
                         upgrade_choice = CHOICE_JUMP
 
-            if dead:
+            if pending_load is not None:
+                location, location_id, entry_name = _load_game(
+                    assets_root, session, player, pending_load
+                )
+                dead = False
+                choosing_upgrade = False
+
+            if load_menu.open:
+                # World paused while the menu is up.
+                pass
+            elif dead:
                 if continue_after_death:
                     location = _restart_level(
                         assets_root, session, location_id, entry_name, player
@@ -160,6 +248,8 @@ def main() -> int:
                 if not player.is_alive:
                     dead = True
 
+            save_toast.update(dt)
+
             camera.follow(
                 player.center_x,
                 player.center_y,
@@ -179,6 +269,9 @@ def main() -> int:
                 render_upgrade_screen(internal)
             if dead:
                 render_death_screen(internal)
+            save_toast.render(internal)
+            if load_menu.open:
+                load_menu.render(internal)
             present(window, internal)
             pygame.display.flip()
     finally:

@@ -27,3 +27,4 @@ Desktop.ini
 # Game / local
 *.log
 .DS_Store
+saves/

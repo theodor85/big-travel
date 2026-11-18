@@ -100,3 +100,41 @@ class Player:
     def upgrade_jump(self) -> None:
         """Spend a power point: +1 tile jump and +1 tile safe fall."""
         self.jump_bonus_tiles += 1
+
+    def to_dict(self) -> dict:
+        """Serialize full runtime state for a disk save."""
+        return {
+            "x": self.x,
+            "y": self.y,
+            "vx": self.vx,
+            "vy": self.vy,
+            "hp": self.hp,
+            "max_hp": self.max_hp,
+            "satiety": self.satiety,
+            "max_satiety": self.max_satiety,
+            "jump_bonus_tiles": self.jump_bonus_tiles,
+            "on_ground": self.on_ground,
+            "facing": self.facing,
+            "fall_distance": self.fall_distance,
+            "satiety_drain_timer": self._satiety_drain_timer,
+            "full_satiety_regen_timer": self._full_satiety_regen_timer,
+        }
+
+    def apply_dict(self, data: dict) -> None:
+        """Restore full runtime state from a disk save."""
+        self.x = float(data["x"])
+        self.y = float(data["y"])
+        self.vx = float(data.get("vx", 0.0))
+        self.vy = float(data.get("vy", 0.0))
+        self.max_hp = int(data["max_hp"])
+        self.max_satiety = int(data["max_satiety"])
+        self.jump_bonus_tiles = int(data.get("jump_bonus_tiles", 0))
+        self.hp = int(data["hp"])
+        self.satiety = int(data["satiety"])
+        self.on_ground = bool(data.get("on_ground", False))
+        self.facing = int(data.get("facing", 1))
+        self.fall_distance = float(data.get("fall_distance", 0.0))
+        self._satiety_drain_timer = float(data.get("satiety_drain_timer", 0.0))
+        self._full_satiety_regen_timer = float(
+            data.get("full_satiety_regen_timer", 0.0)
+        )

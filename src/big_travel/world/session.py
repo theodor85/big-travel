@@ -1,4 +1,4 @@
-"""Per-run memory of visited location state. Stub."""
+"""Per-run memory of visited location state."""
 
 from __future__ import annotations
 
@@ -16,3 +16,11 @@ class Session:
 
     def load_snapshot(self, location_id: str) -> Any | None:
         return self._snapshots.get(location_id)
+
+    def export_snapshots(self) -> dict[str, Any]:
+        """Copy of all location snapshots (for disk saves)."""
+        return {key: value for key, value in self._snapshots.items()}
+
+    def replace_snapshots(self, snapshots: dict[str, Any]) -> None:
+        """Replace in-memory session memory (after loading a save)."""
+        self._snapshots = dict(snapshots)
