@@ -8,6 +8,7 @@ from big_travel import settings
 from big_travel.entities.item import Item
 from big_travel.entities.player import Player
 from big_travel.render.camera import Camera
+from big_travel.render.item_icons import draw_item_icon
 from big_travel.world.location_runtime import LocationRuntime
 
 # Placeholder colors until real tile/sprite art exists.
@@ -24,9 +25,6 @@ MEDKIT_BOX = (240, 240, 245)
 MEDKIT_CROSS = (210, 40, 50)
 FOOD_BODY = (70, 170, 70)
 FOOD_STEM = (90, 60, 30)
-STONE_BODY = (140, 140, 150)
-STONE_EDGE = (90, 90, 100)
-STICK_BODY = (140, 90, 40)
 
 
 def render_world(
@@ -113,19 +111,8 @@ def _draw_item(
         pygame.draw.circle(surface, PLAYER_EYE, (head_cx + 1, head_cy - 1), 1)
         return
 
-    if item.item_id == "stone":
-        pygame.draw.ellipse(surface, STONE_BODY, box)
-        pygame.draw.ellipse(surface, STONE_EDGE, box, 1)
-        return
-
-    if item.item_id == "stick":
-        pygame.draw.line(
-            surface,
-            STICK_BODY,
-            (box.left + 1, box.bottom - 2),
-            (box.right - 1, box.top + 1),
-            2,
-        )
+    if item.is_storable:
+        draw_item_icon(surface, item.item_id, box)
         return
 
     if item.satiety_amount > 0:

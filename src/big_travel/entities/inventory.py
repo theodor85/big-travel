@@ -37,6 +37,33 @@ class Inventory:
         self.items[self.selected] = None
         return item_id
 
+    def get_at(self, index: int) -> str | None:
+        if index < 0 or index >= self.slots:
+            return None
+        return self.items[index]
+
+    def take_at(self, index: int) -> str | None:
+        """Remove and return the item at index, or None if empty/invalid."""
+        if index < 0 or index >= self.slots:
+            return None
+        item_id = self.items[index]
+        self.items[index] = None
+        return item_id
+
+    def put_at(self, index: int, item_id: str | None) -> bool:
+        """Write item_id into an empty slot. Return False if occupied/invalid."""
+        if index < 0 or index >= self.slots:
+            return False
+        if item_id is not None and self.items[index] is not None:
+            return False
+        self.items[index] = item_id
+        return True
+
+    def set_at(self, index: int, item_id: str | None) -> None:
+        """Overwrite slot without checks (used for drag swaps)."""
+        if 0 <= index < self.slots:
+            self.items[index] = item_id
+
     def select_delta(self, delta: int) -> None:
         if self.slots <= 0 or delta == 0:
             return

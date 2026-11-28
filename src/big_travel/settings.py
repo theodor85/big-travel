@@ -18,6 +18,7 @@ WINDOW_HEIGHT = 720
 
 FPS = 60
 INVENTORY_SLOTS = 3
+CRAFT_GRID_SIZE = 9
 
 # Satiety: drain one unit on this interval; full satiety regen 1 HP on the other.
 SATIETY_DRAIN_SECONDS = 40.0

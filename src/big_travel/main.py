@@ -11,7 +11,9 @@ from big_travel import settings
 from big_travel.entities.player import Player
 from big_travel.input.controls import Controls
 from big_travel.loading.location_parser import location_path, parse_location
+from big_travel.loading.recipe_parser import load_recipes
 from big_travel.render.camera import Camera
+from big_travel.render.craft_screen import CraftActionKind, CraftScreen
 from big_travel.render.death_screen import render_death_screen
 from big_travel.render.display import present, window_to_internal
 from big_travel.render.hud import render_hud
@@ -20,7 +22,7 @@ from big_travel.render.save_toast import SaveToast
 from big_travel.render.upgrade_screen import render_upgrade_screen
 from big_travel.render.world_renderer import render_world
 from big_travel.systems.interaction import apply_item_pickups
-from big_travel.systems.inventory import try_drop_selected
+from big_travel.systems.inventory import drop_item_near_player, try_drop_selected
 from big_travel.systems.physics import update_physics
 from big_travel.systems.satiety import update_satiety
 from big_travel.systems.upgrade import (
@@ -145,6 +147,7 @@ def main() -> int:
         camera = Camera(settings.INTERNAL_WIDTH, settings.INTERNAL_HEIGHT)
         controls = Controls()
         load_menu = LoadMenu(project_root)
+        craft_screen = CraftScreen(load_recipes(assets_root))
         save_toast = SaveToast()
         dead = False
         choosing_upgrade = False
@@ -176,6 +179,27 @@ def main() -> int:
                         pending_load = action.path
                     continue
 
+                if craft_screen.open:
+                    internal_pos = None
+                    if event.type in (
+                        pygame.MOUSEBUTTONDOWN,
+                        pygame.MOUSEBUTTONUP,
+                        pygame.MOUSEMOTION,
+                    ):
+                        internal_pos = window_to_internal(
+                            event.pos, window.get_size()
+                        )
+                    craft_action = craft_screen.handle_event(
+                        event, internal_pos, player.inventory
+                    )
+                    if craft_action == CraftActionKind.DROP_LEFTOVERS:
+                        for item_id in craft_screen.pending_drops:
+                            drop_item_near_player(player, location, item_id)
+                        craft_screen.pending_drops = []
+                    if event.type == pygame.KEYDOWN and event.key == pygame.K_ESCAPE:
+                        running = False
+                    continue
+
                 if event.type == pygame.KEYDOWN and event.key == pygame.K_ESCAPE:
                     running = False
                     continue
@@ -195,6 +219,9 @@ def main() -> int:
                         continue
                     if event.key == pygame.K_F3:
                         load_menu.open_menu()
+                        continue
+                    if event.key == pygame.K_e:
+                        craft_screen.open_craft()
                         continue
                     if event.key == pygame.K_q:
                         try_drop_selected(player, location)
@@ -227,9 +254,10 @@ def main() -> int:
                 )
                 dead = False
                 choosing_upgrade = False
+                craft_screen.open = False
 
-            if load_menu.open:
-                # World paused while the menu is up.
+            if load_menu.open or craft_screen.open:
+                # World paused while a modal is up.
                 pass
             elif dead:
                 if continue_after_death:
@@ -283,6 +311,11 @@ def main() -> int:
             if dead:
                 render_death_screen(internal)
             save_toast.render(internal)
+            if craft_screen.open:
+                mouse_internal = window_to_internal(
+                    pygame.mouse.get_pos(), window.get_size()
+                )
+                craft_screen.render(internal, player.inventory, mouse_internal)
             if load_menu.open:
                 load_menu.render(internal)
             present(window, internal)

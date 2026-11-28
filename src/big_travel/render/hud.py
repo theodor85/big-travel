@@ -6,6 +6,7 @@ import pygame
 
 from big_travel import settings
 from big_travel.entities.inventory import Inventory
+from big_travel.render.item_icons import draw_item_icon
 
 _HP_FULL = (220, 70, 70)
 _SATIETY_FULL = (230, 170, 50)
@@ -13,8 +14,6 @@ _EMPTY = (70, 74, 82)
 _SLOT_BG = (40, 44, 52)
 _SLOT_EDGE = (90, 96, 110)
 _SLOT_SELECTED = (230, 210, 90)
-_STONE = (140, 140, 150)
-_STICK = (140, 90, 40)
 
 _SLOT_SIZE = 14
 _SLOT_GAP = 2
@@ -57,20 +56,4 @@ def _draw_inventory(surface: pygame.Surface, inventory: Inventory) -> None:
         pygame.draw.rect(surface, edge, slot, 1)
         item_id = inventory.items[index]
         if item_id is not None:
-            _draw_inv_icon(surface, item_id, slot)
-
-
-def _draw_inv_icon(surface: pygame.Surface, item_id: str, slot: pygame.Rect) -> None:
-    inner = slot.inflate(-4, -4)
-    if item_id == "stone":
-        pygame.draw.ellipse(surface, _STONE, inner)
-    elif item_id == "stick":
-        pygame.draw.line(
-            surface,
-            _STICK,
-            (inner.left + 1, inner.bottom - 2),
-            (inner.right - 1, inner.top + 1),
-            2,
-        )
-    else:
-        pygame.draw.rect(surface, settings.ACCENT_COLOR, inner)
+            draw_item_icon(surface, item_id, slot.inflate(-4, -4))

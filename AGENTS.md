@@ -82,6 +82,7 @@ big-travel/
 ├── pyproject.toml
 ├── assets/
 │   ├── locations/            # DSL-файлы локаций (*.btmap)
+│   ├── recipes/              # DSL-файлы рецептов крафта (*.btrecipe)
 │   ├── tiles/                # картинки тайлов, на которые ссылается легенда
 │   ├── sprites/
 │   │   ├── player/           # отдельные PNG кадров
@@ -98,6 +99,7 @@ big-travel/
     ├── loading/
     │   ├── __init__.py
     │   ├── location_parser.py    # DSL → LocationData
+    │   ├── recipe_parser.py      # DSL → Recipe
     │   └── assets.py             # загрузка PNG и т.п.
     ├── world/
     │   ├── __init__.py
@@ -115,12 +117,14 @@ big-travel/
     │   ├── physics.py
     │   ├── combat.py             # контактный урон
     │   ├── inventory.py          # N слотов из settings
+    │   ├── crafting.py           # сопоставление рецептов / крафт
     │   └── interaction.py        # задел под диалоги/подбор
     ├── render/
     │   ├── __init__.py
     │   ├── camera.py
     │   ├── world_renderer.py     # рисует в internal Surface 320×240
     │   ├── hud.py                # HP + инвентарь
+    │   ├── craft_screen.py       # модалка крафта (E)
     │   └── display.py            # stretch internal → окно
     └── input/
         ├── __init__.py
@@ -176,6 +180,21 @@ binds:
   edge.right -> forest entry=west
 ```
 
+### Рецепты крафта (`.btrecipe`)
+
+Файлы в `assets/recipes/`. Без формы: важен только набор предметов (порядок клеток не важен). Точное совпадение с полем крафта. Парсер — `loading/recipe_parser.py`.
+
+```text
+id: club
+name: Дубинка
+
+ingredients:
+  stick
+  stone
+
+result: club
+```
+
 ---
 
 ## 5. Поток выполнения
@@ -200,6 +219,7 @@ binds:
 | `INTERNAL_HEIGHT` | 240 | логическая высота |
 | `TILE_SIZE` | 16 | размер тайла |
 | `INVENTORY_SLOTS` | 3 | стартовое число ячеек |
+| `CRAFT_GRID_SIZE` | 9 | сторона квадратного поля крафта |
 | `FPS` | 60 | ограничение кадров |
 | размер окна | кратно или больше internal | клиентская область; контент stretch |
 
