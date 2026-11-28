@@ -45,6 +45,7 @@ class LocationRuntime:
             for key, value in data.binds.items()
             if key.startswith("edge.") and isinstance(value, dict)
         }
+        self._next_drop_id = 1
         self._build_from_data()
 
     @property
@@ -79,9 +80,34 @@ class LocationRuntime:
                 pos = TilePos(1, 1)
         return float(pos.x * settings.TILE_SIZE), float(pos.y * settings.TILE_SIZE)
 
+    def spawn_dropped_item(self, item_id: str, tile_x: int, tile_y: int) -> Item:
+        """Place a storable item dropped by the player (session-remembered)."""
+        drop_id = self._next_drop_id
+        self._next_drop_id += 1
+        item = Item(item_id, tile_x, tile_y, drop_id=drop_id)
+        self.items.append(item)
+        return item
+
     def snapshot(self) -> dict[str, Any]:
-        collected = [item.key for item in self.items if item.collected]
-        return {"collected_items": collected}
+        collected = [item.key for item in self.items if item.collected and not item.is_dropped]
+        upgrades = [
+            item.key for item in self.items if item.collected and item.is_upgrade
+        ]
+        dropped = [
+            {
+                "item_id": item.item_id,
+                "tile_x": item.tile_x,
+                "tile_y": item.tile_y,
+                "drop_id": item.drop_id,
+            }
+            for item in self.items
+            if item.is_dropped and not item.collected
+        ]
+        return {
+            "collected_items": collected,
+            "collected_upgrades": upgrades,
+            "dropped_items": dropped,
+        }
 
     def apply_snapshot(self, snapshot: dict[str, Any] | None) -> None:
         if not snapshot:
@@ -90,6 +116,21 @@ class LocationRuntime:
         for item in self.items:
             if item.key in collected:
                 item.collected = True
+
+        max_drop_id = 0
+        for raw in snapshot.get("dropped_items") or []:
+            if not isinstance(raw, dict):
+                continue
+            item_id = str(raw.get("item_id", "item"))
+            tile_x = int(raw["tile_x"])
+            tile_y = int(raw["tile_y"])
+            drop_id = int(raw.get("drop_id", self._next_drop_id))
+            max_drop_id = max(max_drop_id, drop_id)
+            self.items.append(
+                Item(item_id, tile_x, tile_y, drop_id=drop_id)
+            )
+        if max_drop_id >= self._next_drop_id:
+            self._next_drop_id = max_drop_id + 1
 
     def _build_from_data(self) -> None:
         for y, row in enumerate(self.data.rows):

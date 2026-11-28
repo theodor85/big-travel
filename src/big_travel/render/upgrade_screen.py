@@ -11,6 +11,7 @@ _LINES = (
     "1 — Здоровье",
     "2 — Сытость",
     "3 — Прыжок",
+    "4 — Инвентарь",
 )
 
 _DIM_ALPHA = 140
@@ -37,6 +38,6 @@ def render_upgrade_screen(surface: pygame.Surface) -> None:
 
     cx = surface.get_width() // 2
     cy = surface.get_height() // 2
-    surface.blit(title, title.get_rect(center=(cx, cy - 36)))
+    surface.blit(title, title.get_rect(center=(cx, cy - 44)))
     for i, line in enumerate(lines):
-        surface.blit(line, line.get_rect(center=(cx, cy - 8 + i * 18)))
+        surface.blit(line, line.get_rect(center=(cx, cy - 16 + i * 18)))

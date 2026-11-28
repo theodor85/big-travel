@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from big_travel import settings
+from big_travel.entities.inventory import Inventory
 
 
 class Player:
@@ -27,6 +28,7 @@ class Player:
         self.jump_bonus_tiles = 0
         self.hp = self.max_hp if hp is None else hp
         self.satiety = self.max_satiety if satiety is None else satiety
+        self.inventory = Inventory()
         self.vx = 0.0
         self.vy = 0.0
         self.on_ground = False
@@ -101,6 +103,10 @@ class Player:
         """Spend a power point: +1 tile jump and +1 tile safe fall."""
         self.jump_bonus_tiles += 1
 
+    def upgrade_inventory(self) -> None:
+        """Spend a power point: +1 inventory slot."""
+        self.inventory.expand()
+
     def to_dict(self) -> dict:
         """Serialize full runtime state for a disk save."""
         return {
@@ -118,6 +124,7 @@ class Player:
             "fall_distance": self.fall_distance,
             "satiety_drain_timer": self._satiety_drain_timer,
             "full_satiety_regen_timer": self._full_satiety_regen_timer,
+            "inventory": self.inventory.to_dict(),
         }
 
     def apply_dict(self, data: dict) -> None:
@@ -138,3 +145,8 @@ class Player:
         self._full_satiety_regen_timer = float(
             data.get("full_satiety_regen_timer", 0.0)
         )
+        inv = data.get("inventory")
+        if isinstance(inv, dict):
+            self.inventory.apply_dict(inv)
+        else:
+            self.inventory = Inventory()

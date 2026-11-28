@@ -1,4 +1,4 @@
-"""Short on-screen message after a successful save."""
+"""Short on-screen message (save, inventory full, …)."""
 
 from __future__ import annotations
 
@@ -6,7 +6,7 @@ import pygame
 
 from big_travel import settings
 
-_TEXT = "Сохранено"
+_DEFAULT_TEXT = "Сохранено"
 _DURATION = 2.0
 _FONT_SIZE = 16
 _DIM_ALPHA = 160
@@ -23,8 +23,10 @@ def _font(size: int) -> pygame.font.Font:
 class SaveToast:
     def __init__(self) -> None:
         self._remaining = 0.0
+        self._text = _DEFAULT_TEXT
 
-    def show(self) -> None:
+    def show(self, text: str = _DEFAULT_TEXT) -> None:
+        self._text = text
         self._remaining = _DURATION
 
     def update(self, dt: float) -> None:
@@ -38,7 +40,7 @@ class SaveToast:
     def render(self, surface: pygame.Surface) -> None:
         if not self.visible:
             return
-        label = _font(_FONT_SIZE).render(_TEXT, True, settings.TEXT_COLOR)
+        label = _font(_FONT_SIZE).render(self._text, True, settings.TEXT_COLOR)
         pad_x, pad_y = 8, 4
         box = pygame.Surface(
             (label.get_width() + pad_x * 2, label.get_height() + pad_y * 2),

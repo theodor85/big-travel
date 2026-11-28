@@ -24,6 +24,9 @@ MEDKIT_BOX = (240, 240, 245)
 MEDKIT_CROSS = (210, 40, 50)
 FOOD_BODY = (70, 170, 70)
 FOOD_STEM = (90, 60, 30)
+STONE_BODY = (140, 140, 150)
+STONE_EDGE = (90, 90, 100)
+STICK_BODY = (140, 90, 40)
 
 
 def render_world(
@@ -108,6 +111,21 @@ def _draw_item(
         head_cy = box.top + 2
         pygame.draw.circle(surface, PLAYER_HEAD, (head_cx, head_cy), head_r)
         pygame.draw.circle(surface, PLAYER_EYE, (head_cx + 1, head_cy - 1), 1)
+        return
+
+    if item.item_id == "stone":
+        pygame.draw.ellipse(surface, STONE_BODY, box)
+        pygame.draw.ellipse(surface, STONE_EDGE, box, 1)
+        return
+
+    if item.item_id == "stick":
+        pygame.draw.line(
+            surface,
+            STICK_BODY,
+            (box.left + 1, box.bottom - 2),
+            (box.right - 1, box.top + 1),
+            2,
+        )
         return
 
     if item.satiety_amount > 0:

@@ -24,3 +24,18 @@ class Session:
     def replace_snapshots(self, snapshots: dict[str, Any]) -> None:
         """Replace in-memory session memory (after loading a save)."""
         self._snapshots = dict(snapshots)
+
+    def scrub_after_death(self) -> None:
+        """Keep spent upgrades; respawn pickups and clear dropped items everywhere."""
+        cleaned: dict[str, Any] = {}
+        for location_id, snapshot in self._snapshots.items():
+            if not isinstance(snapshot, dict):
+                cleaned[location_id] = snapshot
+                continue
+            upgrades = list(snapshot.get("collected_upgrades") or [])
+            cleaned[location_id] = {
+                "collected_items": list(upgrades),
+                "collected_upgrades": list(upgrades),
+                "dropped_items": [],
+            }
+        self._snapshots = cleaned

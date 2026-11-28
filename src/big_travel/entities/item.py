@@ -1,4 +1,4 @@
-"""Pickable world item (medkit, food, upgrade power point)."""
+"""Pickable world item (medkit, food, upgrade, storable stick/stone, drops)."""
 
 from __future__ import annotations
 
@@ -18,6 +18,7 @@ class Item:
         heal_amount: int = 0,
         satiety_amount: int = 0,
         is_upgrade: bool = False,
+        drop_id: int | None = None,
     ) -> None:
         self.item_id = item_id
         self.tile_x = tile_x
@@ -28,9 +29,25 @@ class Item:
         self.heal_amount = heal_amount
         self.satiety_amount = satiety_amount
         self.is_upgrade = is_upgrade
+        self.drop_id = drop_id
         self.collected = False
 
     @property
+    def is_dropped(self) -> bool:
+        return self.drop_id is not None
+
+    @property
+    def is_storable(self) -> bool:
+        """Goes into inventory (stick, stone, …), not used on touch."""
+        return (
+            not self.is_upgrade
+            and self.heal_amount == 0
+            and self.satiety_amount == 0
+        )
+
+    @property
     def key(self) -> str:
-        """Stable id for session snapshots (tile on this map)."""
+        """Stable id for session snapshots."""
+        if self.drop_id is not None:
+            return f"drop:{self.drop_id}"
         return f"{self.tile_x},{self.tile_y}"

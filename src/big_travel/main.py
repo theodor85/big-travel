@@ -20,10 +20,12 @@ from big_travel.render.save_toast import SaveToast
 from big_travel.render.upgrade_screen import render_upgrade_screen
 from big_travel.render.world_renderer import render_world
 from big_travel.systems.interaction import apply_item_pickups
+from big_travel.systems.inventory import try_drop_selected
 from big_travel.systems.physics import update_physics
 from big_travel.systems.satiety import update_satiety
 from big_travel.systems.upgrade import (
     CHOICE_HEALTH,
+    CHOICE_INVENTORY,
     CHOICE_JUMP,
     CHOICE_SATIETY,
     apply_upgrade_choice,
@@ -58,18 +60,16 @@ def _restart_level(
 ) -> LocationRuntime:
     """Full reload of the current location; player at entry with full HP/satiety.
 
-    Medkits/food come back. Already-spent upgrade power points stay gone.
+    Medkits/food/storables come back. Already-spent upgrade power points stay gone.
+    Inventory items clear; upgraded slot count remains.
     """
-    previous = session.load_snapshot(location_id) or {}
-    kept_upgrades = set(previous.get("collected_items") or [])
-
+    session.scrub_after_death()
     location = _load_location(assets_root, location_id)
-    for item in location.items:
-        if item.is_upgrade and item.key in kept_upgrades:
-            item.collected = True
+    location.apply_snapshot(session.load_snapshot(location_id))
     session.save_snapshot(location.data.id, location.snapshot())
     player.restore_full_health()
     player.restore_full_satiety()
+    player.inventory.clear_items()
     _place_player(player, location, entry)
     return location
 
@@ -196,6 +196,14 @@ def main() -> int:
                     if event.key == pygame.K_F3:
                         load_menu.open_menu()
                         continue
+                    if event.key == pygame.K_q:
+                        try_drop_selected(player, location)
+                        continue
+
+                if playing and event.type == pygame.MOUSEWHEEL:
+                    # Scroll up → previous slot; scroll down → next.
+                    player.inventory.select_delta(-event.y)
+                    continue
 
                 if (
                     dead
@@ -210,6 +218,8 @@ def main() -> int:
                         upgrade_choice = CHOICE_SATIETY
                     elif event.key in (pygame.K_3, pygame.K_KP3):
                         upgrade_choice = CHOICE_JUMP
+                    elif event.key in (pygame.K_4, pygame.K_KP4):
+                        upgrade_choice = CHOICE_INVENTORY
 
             if pending_load is not None:
                 location, location_id, entry_name = _load_game(
@@ -235,7 +245,9 @@ def main() -> int:
                 intent = controls.poll()
                 update_physics(player, location, intent, dt)
                 picked = apply_item_pickups(player, location)
-                if picked is not None and picked.is_upgrade:
+                if picked.inventory_full and not save_toast.visible:
+                    save_toast.show("Нет места")
+                if picked.upgrade is not None:
                     # Remember spent power points even if the player dies here.
                     session.save_snapshot(location.data.id, location.snapshot())
                     choosing_upgrade = True
@@ -264,6 +276,7 @@ def main() -> int:
                 player.max_hp,
                 player.satiety,
                 player.max_satiety,
+                player.inventory,
             )
             if choosing_upgrade:
                 render_upgrade_screen(internal)
