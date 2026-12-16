@@ -37,5 +37,7 @@ class Session:
                 "collected_items": list(upgrades),
                 "collected_upgrades": list(upgrades),
                 "dropped_items": [],
+                # Built walls stay after death (same as until the game is closed / load).
+                "built_solids": list(snapshot.get("built_solids") or []),
             }
         self._snapshots = cleaned

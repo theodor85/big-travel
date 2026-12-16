@@ -7,6 +7,7 @@ import pygame
 from big_travel import settings
 from big_travel.entities.item import Item
 from big_travel.entities.player import Player
+from big_travel.loading.assets import PlayerSprites
 from big_travel.render.camera import Camera
 from big_travel.render.item_icons import draw_item_icon
 from big_travel.world.location_runtime import LocationRuntime
@@ -25,6 +26,15 @@ MEDKIT_BOX = (240, 240, 245)
 MEDKIT_CROSS = (210, 40, 50)
 FOOD_BODY = (70, 170, 70)
 FOOD_STEM = (90, 60, 30)
+
+# Optional traveler sprites from AssetLoader.
+_player_sprites: PlayerSprites | None = None
+
+
+def set_player_frames(sprites: PlayerSprites | None) -> None:
+    """Give the renderer idle + walk-cycle sprites (or None to use shapes)."""
+    global _player_sprites
+    _player_sprites = sprites
 
 
 def render_world(
@@ -66,7 +76,7 @@ def render_world(
             continue
         _draw_item(surface, item, cam_x, cam_y)
 
-    _draw_player_shapes(surface, player, cam_x, cam_y)
+    _draw_player(surface, player, cam_x, cam_y)
 
 
 def _draw_exit(
@@ -128,6 +138,44 @@ def _draw_item(
         cx, cy = box.centerx, box.centery
         pygame.draw.rect(surface, MEDKIT_CROSS, pygame.Rect(cx - 1, cy - 3, 2, 6))
         pygame.draw.rect(surface, MEDKIT_CROSS, pygame.Rect(cx - 3, cy - 1, 6, 2))
+
+
+def _draw_player(
+    surface: pygame.Surface,
+    player: Player,
+    cam_x: int,
+    cam_y: int,
+) -> None:
+    if _player_sprites:
+        _draw_player_sprite(surface, player, cam_x, cam_y)
+        return
+    _draw_player_shapes(surface, player, cam_x, cam_y)
+
+
+def _draw_player_sprite(
+    surface: pygame.Surface,
+    player: Player,
+    cam_x: int,
+    cam_y: int,
+) -> None:
+    assert _player_sprites is not None
+    if player.is_walking:
+        idx = player.walk_frame % len(_player_sprites.walk)
+        frame = _player_sprites.walk[idx]
+    else:
+        frame = _player_sprites.idle
+    if player.facing < 0:
+        frame = pygame.transform.flip(frame, True, False)
+
+    # Feet-align inside the player hitbox (sprite may be shorter than HEIGHT).
+    dest_x = int(player.x) - cam_x + (player.WIDTH - frame.get_width()) // 2
+    dest_y = (
+        int(player.y)
+        - cam_y
+        + (player.HEIGHT - frame.get_height())
+        + player.walk_bob_y
+    )
+    surface.blit(frame, (dest_x, dest_y))
 
 
 def _draw_player_shapes(

@@ -45,6 +45,8 @@ class LocationRuntime:
             for key, value in data.binds.items()
             if key.startswith("edge.") and isinstance(value, dict)
         }
+        # Player-placed walls (session + disk saves); separate from map legend solids.
+        self.built_solids: set[tuple[int, int]] = set()
         self._next_drop_id = 1
         self._build_from_data()
 
@@ -68,6 +70,31 @@ class LocationRuntime:
         if tx >= self.width:
             return "edge.right" not in self.edge_binds
         return self.solid[ty][tx]
+
+    def can_build_solid(self, tx: int, ty: int) -> bool:
+        """True if a player-built wall may be placed on this tile."""
+        if tx < 0 or ty < 0 or tx >= self.width or ty >= self.height:
+            return False
+        if self.solid[ty][tx]:
+            return False
+        if any(exit_marker.x == tx and exit_marker.y == ty for exit_marker in self.exits):
+            return False
+        if any(
+            (not item.collected)
+            and item.tile_x == tx
+            and item.tile_y == ty
+            for item in self.items
+        ):
+            return False
+        return True
+
+    def place_built_solid(self, tx: int, ty: int) -> bool:
+        """Mark tile solid and remember it for session/save. Return False if blocked."""
+        if not self.can_build_solid(tx, ty):
+            return False
+        self.solid[ty][tx] = True
+        self.built_solids.add((tx, ty))
+        return True
 
     def entry_pixel(self, entry_name: str) -> tuple[float, float]:
         """Top-left pixel position for a named entry spawn."""
@@ -103,10 +130,15 @@ class LocationRuntime:
             for item in self.items
             if item.is_dropped and not item.collected
         ]
+        built = [
+            {"tile_x": tx, "tile_y": ty}
+            for tx, ty in sorted(self.built_solids)
+        ]
         return {
             "collected_items": collected,
             "collected_upgrades": upgrades,
             "dropped_items": dropped,
+            "built_solids": built,
         }
 
     def apply_snapshot(self, snapshot: dict[str, Any] | None) -> None:
@@ -131,6 +163,16 @@ class LocationRuntime:
             )
         if max_drop_id >= self._next_drop_id:
             self._next_drop_id = max_drop_id + 1
+
+        for raw in snapshot.get("built_solids") or []:
+            if not isinstance(raw, dict):
+                continue
+            tile_x = int(raw["tile_x"])
+            tile_y = int(raw["tile_y"])
+            if tile_x < 0 or tile_y < 0 or tile_x >= self.width or tile_y >= self.height:
+                continue
+            self.solid[tile_y][tile_x] = True
+            self.built_solids.add((tile_x, tile_y))
 
     def _build_from_data(self) -> None:
         for y, row in enumerate(self.data.rows):

@@ -10,6 +10,7 @@ import pygame
 from big_travel import settings
 from big_travel.entities.player import Player
 from big_travel.input.controls import Controls
+from big_travel.loading.assets import AssetLoader
 from big_travel.loading.location_parser import location_path, parse_location
 from big_travel.loading.recipe_parser import load_recipes
 from big_travel.render.camera import Camera
@@ -18,11 +19,12 @@ from big_travel.render.death_screen import render_death_screen
 from big_travel.render.display import present, window_to_internal
 from big_travel.render.hud import render_hud
 from big_travel.render.load_menu import LoadMenu, LoadMenuActionKind
-from big_travel.render.save_toast import SaveToast
+from big_travel.render.message_toast import MessageToast
 from big_travel.render.upgrade_screen import render_upgrade_screen
-from big_travel.render.world_renderer import render_world
+from big_travel.render.world_renderer import render_world, set_player_frames
 from big_travel.systems.interaction import apply_item_pickups
 from big_travel.systems.inventory import drop_item_near_player, try_drop_selected
+from big_travel.systems.item_use import try_use_held
 from big_travel.systems.physics import update_physics
 from big_travel.systems.satiety import update_satiety
 from big_travel.systems.upgrade import (
@@ -135,6 +137,9 @@ def main() -> int:
 
         project_root = _project_root()
         assets_root = project_root / "assets"
+        assets = AssetLoader(assets_root)
+        player_sprites = assets.load_player_frames()
+        set_player_frames(player_sprites)
         session = Session()
         location_id = settings.START_LOCATION_ID
         entry_name = "west"
@@ -142,13 +147,14 @@ def main() -> int:
         session.save_snapshot(location.data.id, location.snapshot())
 
         player = Player()
+        player.set_walk_frame_count(len(player_sprites.walk))
         _place_player(player, location, entry_name)
 
         camera = Camera(settings.INTERNAL_WIDTH, settings.INTERNAL_HEIGHT)
         controls = Controls()
         load_menu = LoadMenu(project_root)
         craft_screen = CraftScreen(load_recipes(assets_root))
-        save_toast = SaveToast()
+        messages = MessageToast()
         dead = False
         choosing_upgrade = False
 
@@ -215,7 +221,7 @@ def main() -> int:
                             entry_name,
                             player,
                         )
-                        save_toast.show()
+                        messages.show("Сохранено")
                         continue
                     if event.key == pygame.K_F3:
                         load_menu.open_menu()
@@ -225,6 +231,15 @@ def main() -> int:
                         continue
                     if event.key == pygame.K_q:
                         try_drop_selected(player, location)
+                        continue
+                    if event.key in (pygame.K_1, pygame.K_KP1):
+                        used = try_use_held(player, location)
+                        if used.message:
+                            messages.show(used.message)
+                        if used.ok:
+                            session.save_snapshot(
+                                location.data.id, location.snapshot()
+                            )
                         continue
 
                 if playing and event.type == pygame.MOUSEWHEEL:
@@ -272,9 +287,10 @@ def main() -> int:
             else:
                 intent = controls.poll()
                 update_physics(player, location, intent, dt)
+                player.update_animation(dt)
                 picked = apply_item_pickups(player, location)
-                if picked.inventory_full and not save_toast.visible:
-                    save_toast.show("Нет места")
+                if picked.inventory_full and not messages.visible:
+                    messages.show("Нет места")
                 if picked.upgrade is not None:
                     # Remember spent power points even if the player dies here.
                     session.save_snapshot(location.data.id, location.snapshot())
@@ -288,7 +304,7 @@ def main() -> int:
                 if not player.is_alive:
                     dead = True
 
-            save_toast.update(dt)
+            messages.update(dt)
 
             camera.follow(
                 player.center_x,
@@ -310,7 +326,7 @@ def main() -> int:
                 render_upgrade_screen(internal)
             if dead:
                 render_death_screen(internal)
-            save_toast.render(internal)
+            messages.render(internal)
             if craft_screen.open:
                 mouse_internal = window_to_internal(
                     pygame.mouse.get_pos(), window.get_size()

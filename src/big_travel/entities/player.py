@@ -7,9 +7,12 @@ from big_travel.entities.inventory import Inventory
 
 
 class Player:
-    # Slightly smaller than a tile so movement feels less sticky.
-    WIDTH = 12
-    HEIGHT = 14
+    # Fits sprite art (~1 tile wide, ~1.5 tiles tall).
+    WIDTH = 16
+    HEIGHT = 24
+
+    # Walk cycle advances by distance so steps match movement (no slide).
+    WALK_PIXELS_PER_FRAME = 6.0
 
     BASE_MAX_HP = 3
     BASE_MAX_SATIETY = 3
@@ -36,6 +39,41 @@ class Player:
         self.fall_distance = 0.0
         self._satiety_drain_timer = 0.0
         self._full_satiety_regen_timer = 0.0
+        self._walk_distance = 0.0
+        self.walk_frame = 0
+        self.walk_frame_count = 1  # set from loaded sprites
+
+    def set_walk_frame_count(self, count: int) -> None:
+        """How many walk frames the current sprites use."""
+        self.walk_frame_count = max(1, count)
+        self.walk_frame %= self.walk_frame_count
+
+    def update_animation(self, dt: float) -> None:
+        """Advance walk frames from horizontal distance traveled on the ground."""
+        moving = abs(self.vx) > 1.0 and self.on_ground
+        if not moving:
+            self._walk_distance = 0.0
+            self.walk_frame = 0
+            return
+        self._walk_distance += abs(self.vx) * dt
+        n = self.walk_frame_count
+        while self._walk_distance >= self.WALK_PIXELS_PER_FRAME:
+            self._walk_distance -= self.WALK_PIXELS_PER_FRAME
+            self.walk_frame = (self.walk_frame + 1) % n
+
+    @property
+    def is_walking(self) -> bool:
+        return abs(self.vx) > 1.0 and self.on_ground
+
+    @property
+    def walk_bob_y(self) -> int:
+        """Tiny bob on contact-ish frames (every half-cycle)."""
+        if not self.is_walking or self.walk_frame_count < 2:
+            return 0
+        half = self.walk_frame_count // 2
+        if self.walk_frame % half == 0:
+            return 1
+        return 0
 
     @property
     def center_x(self) -> float:
