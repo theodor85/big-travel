@@ -1,0 +1,9 @@
+id: axe
+name: Топор
+
+ingredients:
+  stick
+  stick
+  stone
+
+result: axe

@@ -24,6 +24,15 @@ CRAFT_GRID_SIZE = 9
 SATIETY_DRAIN_SECONDS = 40.0
 SATIETY_FULL_HP_REGEN_SECONDS = 30.0
 
+# Campfire from a dropped log: heal nearby, then spread to one nearest log.
+CAMPFIRE_BURN_SECONDS = 40.0
+CAMPFIRE_HEAL_SECONDS = 10.0
+CAMPFIRE_RADIUS_TILES = 3
+
+# Water tiles: walk-through; lose HP after this many seconds touching water.
+WATER_DAMAGE_SECONDS = 10.0
+WATER_DAMAGE = 1
+
 # Back-compat aliases used by early main stub.
 WIDTH = WINDOW_WIDTH
 HEIGHT = WINDOW_HEIGHT

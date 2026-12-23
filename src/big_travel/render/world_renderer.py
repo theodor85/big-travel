@@ -16,6 +16,10 @@ from big_travel.world.location_runtime import LocationRuntime
 SKY = (34, 70, 48)
 SOLID = (72, 48, 28)
 SOLID_EDGE = (40, 26, 14)
+TREE_TRUNK = (110, 70, 35)
+TREE_TRUNK_EDGE = (70, 42, 18)
+TREE_CROWN = (40, 130, 55)
+TREE_CROWN_EDGE = (24, 80, 34)
 EXIT_DOOR = (160, 100, 40)
 EXIT_DOOR_EDGE = (90, 55, 20)
 EXIT_KNOB = (230, 200, 80)
@@ -26,6 +30,13 @@ MEDKIT_BOX = (240, 240, 245)
 MEDKIT_CROSS = (210, 40, 50)
 FOOD_BODY = (70, 170, 70)
 FOOD_STEM = (90, 60, 30)
+FIRE_LOG = (120, 75, 35)
+FIRE_LOG_EDGE = (80, 48, 22)
+FIRE_OUTER = (230, 90, 30)
+FIRE_INNER = (250, 200, 60)
+WATER = (40, 110, 190)
+WATER_EDGE = (24, 70, 140)
+WATER_SHINE = (110, 180, 230)
 
 # Optional traveler sprites from AssetLoader.
 _player_sprites: PlayerSprites | None = None
@@ -57,6 +68,12 @@ def render_world(
 
     for ty in range(ty0, ty1):
         for tx in range(tx0, tx1):
+            if location.is_tree(tx, ty):
+                _draw_tree(surface, tx, ty, cam_x, cam_y, tile)
+                continue
+            if location.is_water(tx, ty):
+                _draw_water(surface, tx, ty, cam_x, cam_y, tile)
+                continue
             if not location.solid[ty][tx]:
                 continue
             rect = pygame.Rect(
@@ -76,7 +93,48 @@ def render_world(
             continue
         _draw_item(surface, item, cam_x, cam_y)
 
+    for fire in location.campfires:
+        _draw_campfire(surface, fire.tile_x, fire.tile_y, cam_x, cam_y, tile)
+
     _draw_player(surface, player, cam_x, cam_y)
+
+
+def _draw_water(
+    surface: pygame.Surface,
+    tile_x: int,
+    tile_y: int,
+    cam_x: int,
+    cam_y: int,
+    tile: int,
+) -> None:
+    rect = pygame.Rect(
+        tile_x * tile - cam_x,
+        tile_y * tile - cam_y,
+        tile,
+        tile,
+    )
+    pygame.draw.rect(surface, WATER, rect)
+    pygame.draw.rect(surface, WATER_EDGE, rect, 1)
+    shine = pygame.Rect(rect.left + 3, rect.top + 4, tile - 8, 2)
+    pygame.draw.rect(surface, WATER_SHINE, shine)
+
+
+def _draw_tree(
+    surface: pygame.Surface,
+    tile_x: int,
+    tile_y: int,
+    cam_x: int,
+    cam_y: int,
+    tile: int,
+) -> None:
+    left = tile_x * tile - cam_x
+    top = tile_y * tile - cam_y
+    trunk = pygame.Rect(left + tile // 2 - 2, top + tile // 2, 4, tile // 2)
+    pygame.draw.rect(surface, TREE_TRUNK, trunk)
+    pygame.draw.rect(surface, TREE_TRUNK_EDGE, trunk, 1)
+    crown = pygame.Rect(left + 1, top + 1, tile - 2, tile // 2 + 2)
+    pygame.draw.ellipse(surface, TREE_CROWN, crown)
+    pygame.draw.ellipse(surface, TREE_CROWN_EDGE, crown, 1)
 
 
 def _draw_exit(
@@ -97,6 +155,26 @@ def _draw_exit(
     pygame.draw.rect(surface, EXIT_DOOR_EDGE, rect, 1, border_radius=1)
     knob = (rect.right - 4, rect.centery)
     pygame.draw.circle(surface, EXIT_KNOB, knob, 1)
+
+
+def _draw_campfire(
+    surface: pygame.Surface,
+    tile_x: int,
+    tile_y: int,
+    cam_x: int,
+    cam_y: int,
+    tile: int,
+) -> None:
+    left = tile_x * tile - cam_x
+    top = tile_y * tile - cam_y
+    log = pygame.Rect(left + 2, top + tile - 6, tile - 4, 4)
+    pygame.draw.ellipse(surface, FIRE_LOG, log)
+    pygame.draw.ellipse(surface, FIRE_LOG_EDGE, log, 1)
+    flame = pygame.Rect(left + 4, top + 2, tile - 8, tile - 7)
+    pygame.draw.ellipse(surface, FIRE_OUTER, flame)
+    inner = flame.inflate(-4, -4)
+    if inner.width > 0 and inner.height > 0:
+        pygame.draw.ellipse(surface, FIRE_INNER, inner)
 
 
 def _draw_item(

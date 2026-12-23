@@ -1,0 +1,7 @@
+id: club_from_log
+name: Дубинка
+
+ingredients:
+  log
+
+result: club

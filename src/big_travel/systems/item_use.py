@@ -11,6 +11,7 @@ from big_travel.world.location_runtime import LocationRuntime
 MSG_EMPTY_HANDS = "В руках ничего"
 MSG_CANNOT_USE = "Этим нельзя действовать"
 MSG_CANNOT_BUILD = "Здесь нельзя построить стену"
+MSG_NO_TREE = "Рядом нет дерева"
 
 
 @dataclass(frozen=True)
@@ -26,6 +27,8 @@ def try_use_held(player: Player, location: LocationRuntime) -> UseResult:
         return UseResult(False, MSG_EMPTY_HANDS)
     if item_id == "stone_bag":
         return _use_stone_bag(player, location)
+    if item_id == "axe":
+        return _use_axe(player, location)
     return UseResult(False, MSG_CANNOT_USE)
 
 
@@ -44,4 +47,11 @@ def _use_stone_bag(player: Player, location: LocationRuntime) -> UseResult:
     if player.inventory.take_selected() is None:
         return UseResult(False, MSG_EMPTY_HANDS)
     location.place_built_solid(tx, ty)
+    return UseResult(True)
+
+
+def _use_axe(player: Player, location: LocationRuntime) -> UseResult:
+    tx, ty = _ahead_tile(player)
+    if location.chop_tree(tx, ty) is None:
+        return UseResult(False, MSG_NO_TREE)
     return UseResult(True)

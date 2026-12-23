@@ -1,4 +1,4 @@
-"""Pickable world item (medkit, food, upgrade, storable stick/stone, drops)."""
+"""Pickable world item (medkit, food, upgrade, storable stick/stone/log, drops)."""
 
 from __future__ import annotations
 
@@ -38,7 +38,7 @@ class Item:
 
     @property
     def is_storable(self) -> bool:
-        """Goes into inventory (stick, stone, …), not used on touch."""
+        """Goes into inventory (stick, stone, log, …), not used on touch."""
         return (
             not self.is_upgrade
             and self.heal_amount == 0

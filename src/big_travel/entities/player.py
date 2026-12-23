@@ -39,6 +39,8 @@ class Player:
         self.fall_distance = 0.0
         self._satiety_drain_timer = 0.0
         self._full_satiety_regen_timer = 0.0
+        self._campfire_regen_timer = 0.0
+        self._water_timer = 0.0
         self._walk_distance = 0.0
         self.walk_frame = 0
         self.walk_frame_count = 1  # set from loaded sprites
@@ -121,6 +123,7 @@ class Player:
 
     def restore_full_health(self) -> None:
         self.hp = self.max_hp
+        self._water_timer = 0.0
 
     def restore_full_satiety(self) -> None:
         self.satiety = self.max_satiety
@@ -162,6 +165,7 @@ class Player:
             "fall_distance": self.fall_distance,
             "satiety_drain_timer": self._satiety_drain_timer,
             "full_satiety_regen_timer": self._full_satiety_regen_timer,
+            "water_timer": self._water_timer,
             "inventory": self.inventory.to_dict(),
         }
 
@@ -183,6 +187,7 @@ class Player:
         self._full_satiety_regen_timer = float(
             data.get("full_satiety_regen_timer", 0.0)
         )
+        self._water_timer = float(data.get("water_timer", 0.0))
         inv = data.get("inventory")
         if isinstance(inv, dict):
             self.inventory.apply_dict(inv)

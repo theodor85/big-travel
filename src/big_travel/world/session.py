@@ -17,6 +17,10 @@ class Session:
     def load_snapshot(self, location_id: str) -> Any | None:
         return self._snapshots.get(location_id)
 
+    def snapshot_items(self) -> list[tuple[str, Any]]:
+        """Location id + snapshot pairs (mutable values, for timed world ticks)."""
+        return list(self._snapshots.items())
+
     def export_snapshots(self) -> dict[str, Any]:
         """Copy of all location snapshots (for disk saves)."""
         return {key: value for key, value in self._snapshots.items()}
@@ -39,5 +43,8 @@ class Session:
                 "dropped_items": [],
                 # Built walls stay after death (same as until the game is closed / load).
                 "built_solids": list(snapshot.get("built_solids") or []),
+                # Chopped trees grow back after death (same as map pickups).
+                "chopped_trees": [],
+                "campfires": [],
             }
         self._snapshots = cleaned

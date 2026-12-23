@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import random
 from dataclasses import dataclass
 from typing import Any
 
@@ -9,11 +10,22 @@ from big_travel import settings
 from big_travel.entities.item import Item
 from big_travel.loading.location_parser import LocationData
 
+TREE_DROPS = ("stick", "log")
+
 
 @dataclass(frozen=True)
 class TilePos:
     x: int
     y: int
+
+
+@dataclass
+class Campfire:
+    """A burning log: walk-through, timed, remembered in session/saves."""
+
+    tile_x: int
+    tile_y: int
+    remaining: float
 
 
 @dataclass(frozen=True)
@@ -47,6 +59,11 @@ class LocationRuntime:
         }
         # Player-placed walls (session + disk saves); separate from map legend solids.
         self.built_solids: set[tuple[int, int]] = set()
+        # Remaining map trees: solid until chopped.
+        self.trees: set[tuple[int, int]] = set()
+        # Walk-through water tiles from the map legend.
+        self.water: set[tuple[int, int]] = set()
+        self.campfires: list[Campfire] = []
         self._next_drop_id = 1
         self._build_from_data()
 
@@ -71,6 +88,24 @@ class LocationRuntime:
             return "edge.right" not in self.edge_binds
         return self.solid[ty][tx]
 
+    def is_tree(self, tx: int, ty: int) -> bool:
+        """True if a still-standing map tree occupies this tile."""
+        return (tx, ty) in self.trees
+
+    def is_water(self, tx: int, ty: int) -> bool:
+        """True if this map tile is walk-through water."""
+        return (tx, ty) in self.water
+
+    def chop_tree(self, tx: int, ty: int) -> str | None:
+        """Fell a tree: tile becomes empty, drop stick or log. Return drop id."""
+        if not self.is_tree(tx, ty):
+            return None
+        self.trees.discard((tx, ty))
+        self.solid[ty][tx] = False
+        drop_id = random.choice(TREE_DROPS)
+        self.spawn_dropped_item(drop_id, tx, ty)
+        return drop_id
+
     def can_build_solid(self, tx: int, ty: int) -> bool:
         """True if a player-built wall may be placed on this tile."""
         if tx < 0 or ty < 0 or tx >= self.width or ty >= self.height:
@@ -86,6 +121,32 @@ class LocationRuntime:
             for item in self.items
         ):
             return False
+        if self.has_campfire(tx, ty):
+            return False
+        return True
+
+    def has_campfire(self, tx: int, ty: int) -> bool:
+        """True if a burning campfire occupies this tile."""
+        return any(fire.tile_x == tx and fire.tile_y == ty for fire in self.campfires)
+
+    def log_at(self, tx: int, ty: int) -> Item | None:
+        """Uncollected log on this tile, or None."""
+        for item in self.items:
+            if item.collected or item.item_id != "log":
+                continue
+            if item.tile_x == tx and item.tile_y == ty:
+                return item
+        return None
+
+    def light_log_at(self, tx: int, ty: int) -> bool:
+        """Turn a log on this tile into a campfire. Return False if none."""
+        log = self.log_at(tx, ty)
+        if log is None:
+            return False
+        log.collected = True
+        self.campfires.append(
+            Campfire(tx, ty, remaining=float(settings.CAMPFIRE_BURN_SECONDS))
+        )
         return True
 
     def place_built_solid(self, tx: int, ty: int) -> bool:
@@ -134,12 +195,38 @@ class LocationRuntime:
             {"tile_x": tx, "tile_y": ty}
             for tx, ty in sorted(self.built_solids)
         ]
+        chopped = [
+            {"tile_x": tx, "tile_y": ty}
+            for tx, ty in self._chopped_tree_tiles()
+        ]
+        campfires = [
+            {
+                "tile_x": fire.tile_x,
+                "tile_y": fire.tile_y,
+                "remaining": fire.remaining,
+            }
+            for fire in self.campfires
+        ]
         return {
             "collected_items": collected,
             "collected_upgrades": upgrades,
             "dropped_items": dropped,
             "built_solids": built,
+            "chopped_trees": chopped,
+            "campfires": campfires,
         }
+
+    def _chopped_tree_tiles(self) -> list[tuple[int, int]]:
+        """Map tree tiles that are gone in this runtime (for session snapshots)."""
+        chopped: list[tuple[int, int]] = []
+        for y, row in enumerate(self.data.rows):
+            for x, ch in enumerate(row):
+                info = self.data.legend.get(ch)
+                if info is None or info.get("kind") != "tree":
+                    continue
+                if (x, y) not in self.trees:
+                    chopped.append((x, y))
+        return chopped
 
     def apply_snapshot(self, snapshot: dict[str, Any] | None) -> None:
         if not snapshot:
@@ -164,6 +251,16 @@ class LocationRuntime:
         if max_drop_id >= self._next_drop_id:
             self._next_drop_id = max_drop_id + 1
 
+        for raw in snapshot.get("chopped_trees") or []:
+            if not isinstance(raw, dict):
+                continue
+            tile_x = int(raw["tile_x"])
+            tile_y = int(raw["tile_y"])
+            if (tile_x, tile_y) not in self.trees:
+                continue
+            self.trees.discard((tile_x, tile_y))
+            self.solid[tile_y][tile_x] = False
+
         for raw in snapshot.get("built_solids") or []:
             if not isinstance(raw, dict):
                 continue
@@ -174,6 +271,19 @@ class LocationRuntime:
             self.solid[tile_y][tile_x] = True
             self.built_solids.add((tile_x, tile_y))
 
+        self.campfires = []
+        for raw in snapshot.get("campfires") or []:
+            if not isinstance(raw, dict):
+                continue
+            tile_x = int(raw["tile_x"])
+            tile_y = int(raw["tile_y"])
+            remaining = float(raw.get("remaining", settings.CAMPFIRE_BURN_SECONDS))
+            if tile_x < 0 or tile_y < 0 or tile_x >= self.width or tile_y >= self.height:
+                continue
+            if remaining <= 0:
+                continue
+            self.campfires.append(Campfire(tile_x, tile_y, remaining=remaining))
+
     def _build_from_data(self) -> None:
         for y, row in enumerate(self.data.rows):
             for x, ch in enumerate(row):
@@ -183,6 +293,11 @@ class LocationRuntime:
                 kind = info.get("kind", "empty")
                 if kind == "solid":
                     self.solid[y][x] = True
+                elif kind == "tree":
+                    self.solid[y][x] = True
+                    self.trees.add((x, y))
+                elif kind == "water":
+                    self.water.add((x, y))
                 elif kind == "spawn":
                     entry = str(info.get("entry", "default"))
                     self.entries[entry] = TilePos(x, y)

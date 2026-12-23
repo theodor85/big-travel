@@ -22,11 +22,13 @@ from big_travel.render.load_menu import LoadMenu, LoadMenuActionKind
 from big_travel.render.message_toast import MessageToast
 from big_travel.render.upgrade_screen import render_upgrade_screen
 from big_travel.render.world_renderer import render_world, set_player_frames
+from big_travel.systems.campfire import try_light_log_ahead, update_campfires
 from big_travel.systems.interaction import apply_item_pickups
 from big_travel.systems.inventory import drop_item_near_player, try_drop_selected
 from big_travel.systems.item_use import try_use_held
 from big_travel.systems.physics import update_physics
 from big_travel.systems.satiety import update_satiety
+from big_travel.systems.water import update_water
 from big_travel.systems.upgrade import (
     CHOICE_HEALTH,
     CHOICE_INVENTORY,
@@ -233,6 +235,11 @@ def main() -> int:
                         try_drop_selected(player, location)
                         continue
                     if event.key in (pygame.K_1, pygame.K_KP1):
+                        if try_light_log_ahead(player, location):
+                            session.save_snapshot(
+                                location.data.id, location.snapshot()
+                            )
+                            continue
                         used = try_use_held(player, location)
                         if used.message:
                             messages.show(used.message)
@@ -295,6 +302,10 @@ def main() -> int:
                     # Remember spent power points even if the player dies here.
                     session.save_snapshot(location.data.id, location.snapshot())
                     choosing_upgrade = True
+                update_campfires(
+                    location, player, session, location_id, dt
+                )
+                update_water(player, location, dt)
                 update_satiety(player, dt)
                 transition = check_transition(player, location)
                 if transition is not None:

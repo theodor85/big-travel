@@ -8,6 +8,8 @@ legend:
   D exit
   F food
   U upgrade
+  T tree
+  ~ water
 
 map:
   ####################
