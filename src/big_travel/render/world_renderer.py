@@ -37,6 +37,9 @@ FIRE_INNER = (250, 200, 60)
 WATER = (40, 110, 190)
 WATER_EDGE = (24, 70, 140)
 WATER_SHINE = (110, 180, 230)
+FLAX_STEM = (70, 140, 55)
+FLAX_HEAD = (210, 185, 70)
+FLAX_HEAD_EDGE = (160, 130, 40)
 
 # Optional traveler sprites from AssetLoader.
 _player_sprites: PlayerSprites | None = None
@@ -73,6 +76,9 @@ def render_world(
                 continue
             if location.is_water(tx, ty):
                 _draw_water(surface, tx, ty, cam_x, cam_y, tile)
+                continue
+            if location.is_flax(tx, ty):
+                _draw_flax(surface, tx, ty, cam_x, cam_y, tile)
                 continue
             if not location.solid[ty][tx]:
                 continue
@@ -117,6 +123,29 @@ def _draw_water(
     pygame.draw.rect(surface, WATER_EDGE, rect, 1)
     shine = pygame.Rect(rect.left + 3, rect.top + 4, tile - 8, 2)
     pygame.draw.rect(surface, WATER_SHINE, shine)
+
+
+def _draw_flax(
+    surface: pygame.Surface,
+    tile_x: int,
+    tile_y: int,
+    cam_x: int,
+    cam_y: int,
+    tile: int,
+) -> None:
+    left = tile_x * tile - cam_x
+    top = tile_y * tile - cam_y
+    for dx in (4, 8, 12):
+        pygame.draw.line(
+            surface,
+            FLAX_STEM,
+            (left + dx, top + tile - 2),
+            (left + dx, top + 5),
+            1,
+        )
+        head = pygame.Rect(left + dx - 2, top + 2, 4, 5)
+        pygame.draw.ellipse(surface, FLAX_HEAD, head)
+        pygame.draw.ellipse(surface, FLAX_HEAD_EDGE, head, 1)
 
 
 def _draw_tree(

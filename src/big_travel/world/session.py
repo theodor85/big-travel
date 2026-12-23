@@ -45,6 +45,8 @@ class Session:
                 "built_solids": list(snapshot.get("built_solids") or []),
                 # Chopped trees grow back after death (same as map pickups).
                 "chopped_trees": [],
+                # Harvested flax grows back after death (same as trees).
+                "harvested_flax": [],
                 "campfires": [],
             }
         self._snapshots = cleaned

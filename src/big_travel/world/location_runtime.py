@@ -63,6 +63,8 @@ class LocationRuntime:
         self.trees: set[tuple[int, int]] = set()
         # Walk-through water tiles from the map legend.
         self.water: set[tuple[int, int]] = set()
+        # Walk-through flax plants; harvested tiles become empty.
+        self.flax: set[tuple[int, int]] = set()
         self.campfires: list[Campfire] = []
         self._next_drop_id = 1
         self._build_from_data()
@@ -96,6 +98,18 @@ class LocationRuntime:
         """True if this map tile is walk-through water."""
         return (tx, ty) in self.water
 
+    def is_flax(self, tx: int, ty: int) -> bool:
+        """True if a still-standing flax plant occupies this tile."""
+        return (tx, ty) in self.flax
+
+    def harvest_flax(self, tx: int, ty: int) -> str | None:
+        """Pick flax: tile becomes empty, drop a flax ear. Return item id."""
+        if not self.is_flax(tx, ty):
+            return None
+        self.flax.discard((tx, ty))
+        self.spawn_dropped_item("flax_ear", tx, ty)
+        return "flax_ear"
+
     def chop_tree(self, tx: int, ty: int) -> str | None:
         """Fell a tree: tile becomes empty, drop stick or log. Return drop id."""
         if not self.is_tree(tx, ty):
@@ -122,6 +136,8 @@ class LocationRuntime:
         ):
             return False
         if self.has_campfire(tx, ty):
+            return False
+        if self.is_flax(tx, ty):
             return False
         return True
 
@@ -199,6 +215,10 @@ class LocationRuntime:
             {"tile_x": tx, "tile_y": ty}
             for tx, ty in self._chopped_tree_tiles()
         ]
+        harvested_flax = [
+            {"tile_x": tx, "tile_y": ty}
+            for tx, ty in self._harvested_flax_tiles()
+        ]
         campfires = [
             {
                 "tile_x": fire.tile_x,
@@ -213,6 +233,7 @@ class LocationRuntime:
             "dropped_items": dropped,
             "built_solids": built,
             "chopped_trees": chopped,
+            "harvested_flax": harvested_flax,
             "campfires": campfires,
         }
 
@@ -227,6 +248,18 @@ class LocationRuntime:
                 if (x, y) not in self.trees:
                     chopped.append((x, y))
         return chopped
+
+    def _harvested_flax_tiles(self) -> list[tuple[int, int]]:
+        """Map flax tiles that are gone in this runtime (for session snapshots)."""
+        harvested: list[tuple[int, int]] = []
+        for y, row in enumerate(self.data.rows):
+            for x, ch in enumerate(row):
+                info = self.data.legend.get(ch)
+                if info is None or info.get("kind") != "flax":
+                    continue
+                if (x, y) not in self.flax:
+                    harvested.append((x, y))
+        return harvested
 
     def apply_snapshot(self, snapshot: dict[str, Any] | None) -> None:
         if not snapshot:
@@ -260,6 +293,13 @@ class LocationRuntime:
                 continue
             self.trees.discard((tile_x, tile_y))
             self.solid[tile_y][tile_x] = False
+
+        for raw in snapshot.get("harvested_flax") or []:
+            if not isinstance(raw, dict):
+                continue
+            tile_x = int(raw["tile_x"])
+            tile_y = int(raw["tile_y"])
+            self.flax.discard((tile_x, tile_y))
 
         for raw in snapshot.get("built_solids") or []:
             if not isinstance(raw, dict):
@@ -298,6 +338,8 @@ class LocationRuntime:
                     self.trees.add((x, y))
                 elif kind == "water":
                     self.water.add((x, y))
+                elif kind == "flax":
+                    self.flax.add((x, y))
                 elif kind == "spawn":
                     entry = str(info.get("entry", "default"))
                     self.entries[entry] = TilePos(x, y)

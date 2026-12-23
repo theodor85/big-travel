@@ -19,6 +19,11 @@ _AXE_EDGE = (90, 95, 105)
 _LOG = (120, 75, 35)
 _LOG_EDGE = (80, 48, 22)
 _LOG_RING = (160, 110, 55)
+_FLAX_EAR = (210, 180, 70)
+_FLAX_EAR_EDGE = (150, 120, 40)
+_FLAX_STEM = (90, 140, 50)
+_THREAD = (230, 220, 190)
+_THREAD_EDGE = (170, 155, 120)
 
 
 def draw_item_icon(
@@ -87,6 +92,34 @@ def draw_item_icon(
         ring = pygame.Rect(0, 0, max(2, body.width // 4), max(2, body.height - 2))
         ring.midleft = (body.left + 1, body.centery)
         pygame.draw.ellipse(surface, _LOG_RING, ring)
+        return
+
+    if item_id == "flax_ear":
+        stem = pygame.Rect(box.centerx - 1, box.centery, 2, max(3, box.height // 2))
+        pygame.draw.rect(surface, _FLAX_STEM, stem)
+        head = pygame.Rect(0, 0, max(4, box.width - 3), max(4, box.height // 2))
+        head.midbottom = (box.centerx, box.centery + 1)
+        pygame.draw.ellipse(surface, _FLAX_EAR, head)
+        pygame.draw.ellipse(surface, _FLAX_EAR_EDGE, head, 1)
+        return
+
+    if item_id == "thread":
+        pygame.draw.arc(
+            surface,
+            _THREAD,
+            box.inflate(-2, -2),
+            0.4,
+            5.4,
+            max(1, min(2, box.width // 5)),
+        )
+        pygame.draw.arc(
+            surface,
+            _THREAD_EDGE,
+            box.inflate(-4, -1),
+            3.4,
+            6.0,
+            1,
+        )
         return
 
     if item_id == "stone_bag":
